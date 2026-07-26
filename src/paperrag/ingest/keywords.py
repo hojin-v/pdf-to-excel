@@ -1,10 +1,11 @@
 """STEP 6 keywords — 키워드 표기 정규화와 논문-키워드 점수 산식.
 
-`normalize()`는 Kiwi 형태소 분석으로 표기 변형(조사·활용형 차이 등)을 흡수해
-"정확 매칭률"을 확보하는 DESIGN.md §2의 근거를 구현한 것이다. 여기서 만든 정규화
-키워드는 `repository.upsert_keyword`가 `keywords.keyword`(UNIQUE) 값으로 사용하며,
-동일 정규화 키워드가 없을 때는 임베딩 유사도 ≥0.95인 기존 키워드에 동의어
-(`keyword_aliases`)로 병합한다(그 병합 로직 자체는 `repository.py`에 있다).
+`normalize()`는 키워드 표기를 정규화(연속 공백 축약 + 소문자화)해 "정확 매칭률"을
+확보하는 DESIGN.md §2의 근거를 구현한 것이다. 여기서 만든 정규화 키워드는
+`repository.upsert_keyword`가 `keywords.keyword`(UNIQUE) 값으로 사용하며, 동일 정규화
+키워드가 없을 때는 임베딩 유사도 ≥0.95인 기존 키워드에 동의어(`keyword_aliases`)로
+병합한다(그 병합 로직 자체는 `repository.py`에 있다). 표기 변형(조사·활용형)의 흡수는
+형태소 분석 대신 매 검색의 LLM 키워드 추출과 임베딩 유사 키워드 제안이 담당한다.
 
 `KeywordScore`/`score_keyword`는 `paper_keywords.score`(DESIGN.md §4) 산식
 0.3×제목 등장 + 0.2×초록 등장 + 0.2×본문 등장 빈도(정규화) + 0.3×저자 지정
@@ -14,56 +15,15 @@
 
 import re
 from dataclasses import dataclass
-from functools import lru_cache
-
-
-@lru_cache(maxsize=1)
-def _kiwi():
-    """Kiwi 형태소 분석기를 지연 로딩하고 프로세스당 1개만 유지한다.
-
-    `kiwipiepy`는 무거운 optional 의존성이므로(코드 규칙) 코어 패키지
-    임포트 시점이 아니라 최초 사용 시점에 임포트를 시도한다. 설치되어 있지 않으면
-    None을 반환해 이후 정규화가 공백 정리만 하는 폴백으로 동작하게 한다.
-    """
-    try:
-        from kiwipiepy import Kiwi  # type: ignore[import-not-found]
-    except ImportError:
-        return None
-    return Kiwi()
 
 
 def normalize(kw: str) -> str:
-    """키워드 표기를 정규화한다: 공백 정리+소문자화 후 가능하면 Kiwi 형태소 분석 결과(표제어)로 재조합.
+    """키워드 표기를 정규화한다: 연속 공백 축약 + 대소문자 무시.
 
-    Kiwi가 없거나 분석에 실패하면 조용히 폴백 정규화(`_fallback_normalize`) 결과만
-    반환한다 — 이 키워드는 검색·저장 전 구간에서 "동일 개념"을 판정하는 기준 키가
-    되므로 예외로 파이프라인 전체를 막지 않고 항상 값을 반환하도록 방어한다.
+    이 키워드는 검색·저장 전 구간에서 "동일 개념"을 판정하는 기준 키가 되므로,
+    예외로 파이프라인 전체를 막지 않고 항상 값을 반환하도록 방어한다(빈 입력은 빈 문자열).
     """
-    text = _fallback_normalize(kw)
-    kiwi = _kiwi()
-    if kiwi is None or not text:
-        return text
-
-    try:
-        analyses = kiwi.analyze(text)
-    except Exception:
-        return text
-    if not analyses:
-        return text
-
-    tokens = analyses[0][0]
-    forms: list[str] = []
-    for token in tokens:
-        value = getattr(token, "lemma", None) or getattr(token, "form", "")
-        value = str(value).strip()
-        if value:
-            forms.append(value)
-    return _fallback_normalize(" ".join(forms)) or text
-
-
-def _fallback_normalize(text: str) -> str:
-    """Kiwi 없이도 항상 적용되는 최소 정규화: 연속 공백 축약 + 대소문자 무시."""
-    return re.sub(r"\s+", " ", text.strip().lower())
+    return re.sub(r"\s+", " ", kw.strip().lower())
 
 
 @dataclass(frozen=True)

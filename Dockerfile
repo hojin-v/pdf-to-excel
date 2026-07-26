@@ -33,20 +33,6 @@ ARG PAPERRAG_EXTRAS="ocr,ui,worker,embed"
 # pyproject.toml에 정확한 버전으로 고정돼 있어 이 락파일에는 없다(requirements-lock.txt
 # 상단 주석 참고).
 #
-# 2026-07-22 실제 배포 시도에서 처음 발견: ocr extra의 kiwipiepy가 의존하는
-# kiwipiepy_model은 PyPI에 wheel을 전혀 배포하지 않고 항상 sdist로만 배포되며,
-# 그 setup.py가 빌드 시점에 numpy(및 setuptools — python:3.12-slim 기본 환경에는
-# 둘 다 없음)를 직접 import한다(PEP 517 build-system.requires에 선언돼 있지 않은
-# 그 패키지 자체의 결함) — pip의 기본 격리 빌드 환경에는 이게 없어
-# "ModuleNotFoundError"로 실패한다. numpy·setuptools·wheel을 먼저 설치해 두고
-# kiwipiepy만 --no-build-isolation으로 별도 설치해 그 환경을 보게 한다.
-# --no-build-isolation을 전체 설치(마지막 줄)에 걸면 paperrag 자체의 빌드 백엔드
-# (hatchling)가 격리 환경 밖이라 없어서 실패하므로, kiwipiepy 설치만 분리해 그
-# 부작용을 피한다.
-RUN pip install --no-cache-dir -c requirements-lock.txt numpy
-RUN pip install --no-cache-dir setuptools wheel
-RUN pip install --no-cache-dir --no-build-isolation kiwipiepy
-#
 # 2026-07-22: embed extra(sentence-transformers)를 위처럼 항상 설치하면서 torch가 딸려
 # 들어오는데, PyPI 기본 torch 배포판은 이 서버(GPU 없는 단일 맥북, CPU 전용 —
 # embed/encoder.py의 SentenceTransformer(device="cpu") 참고)에서 전혀 쓰지 않는

@@ -2,9 +2,7 @@ import paperrag.ingest.keywords as keywords
 from paperrag.ingest.keywords import KeywordScore
 
 
-def test_normalize_fallback_path(monkeypatch) -> None:
-    monkeypatch.setattr(keywords, "_kiwi", lambda: None)
-
+def test_normalize_collapses_whitespace_and_lowercases() -> None:
     assert keywords.normalize("  Deep   Learning  ") == "deep learning"
 
 

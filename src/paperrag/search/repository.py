@@ -978,8 +978,8 @@ class InMemorySearchRepository:
         section_query: list[str] | None = None,
     ) -> list[ParagraphRow]:
         # Postgres 구현의 ILIKE '%...%' OR 묶음과 동일한 대소문자 무시 부분 일치(목록 중
-        # 하나라도 일치)를 재현한다(Kiwi normalize()를 쓰지 않는 이유: 형태소 정규화는
-        # ILIKE와 의미가 달라 두 구현의 필터 동작이 갈릴 수 있다).
+        # 하나라도 일치)를 재현한다(normalize() 대신 .lower()만 쓰는 이유: normalize()의
+        # 공백 축약이 ILIKE 부분 일치와 의미가 달라 두 구현의 필터 동작이 갈릴 수 있다).
         names = _normalize_section_query(section_query)
         needles = [name.lower() for name in names] if names is not None else None
         paper_keywords = self.paper_keywords(paper_id)

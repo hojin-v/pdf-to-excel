@@ -47,9 +47,9 @@ frequency가 높을수록 검색 코퍼스에서 신뢰도 높은(자주 인용�
 선택지로 남겨두지 않기로 했다 — 검색이 실제로 의미를 이해하고, 대표/연관
 논문마다 관련도 설명(`_relevance_summary`, RAG 생성 단계)까지 생성해야
 "검색 결과를 보여주는 것"을 넘어 "왜 이 논문인지 답하는" 시스템이 되기 때문이다.
-따라서 `extract_keywords`는 매번 Ollama LLM을 호출하며, Kiwi 형태소 분석
-(`_extract_noun_phrases`)과 정규식 폴백(`_fallback_keywords`)은 더 이상 사용자가
-고르는 경로가 아니라 **LLM 호출이 실패했을 때만 쓰는 내부 안전망**으로 격하됐다.
+따라서 `extract_keywords`는 매번 Ollama LLM을 호출하며, 정규식 폴백
+(`_fallback_keywords`)은 사용자가 고르는 경로가 아니라 **LLM 호출이 실패했을
+때만 쓰는 내부 안전망**이다.
 반복 검색의 체감 지연은 `keyword_result_cache`(첫 검색만 LLM 비용을 치르고,
 이후 같은 키워드는 캐시 재사용)로 완화한다.
 
@@ -111,7 +111,7 @@ from typing import Literal
 
 from paperrag.config import Settings, get_settings
 from paperrag.ingest.embeddings import EmbeddingClient
-from paperrag.ingest.keywords import _kiwi, normalize
+from paperrag.ingest.keywords import normalize
 from paperrag.ingest.llm_enrich import (
     KOREAN_OUTPUT_RULE,
     LLMClient,
@@ -229,15 +229,14 @@ class SearchService:
     def extract_keywords(self, query: str) -> list[str]:
         """질의에서 핵심 키워드 1~5개를 LLM으로 추출해 정규화된 유니크 목록으로 반환한다.
 
-        2026-07-22 결정: Kiwi 형태소 분석 빠른 경로를 기본/선택 경로로 두지 않는다
+        2026-07-22 결정: 형태소 분석 빠른 경로를 기본/선택 경로로 두지 않는다
         — 모든 검색이 Ollama LLM 자연어 이해로 키워드를 뽑는다(그래야 대표/연관
         논문에 대한 관련도 설명(RAG 생성 단계, `_relevance_summary`)까지 일관되게
         의미를 이해한 검색이 된다). LLM 호출이 실패하거나 JSON 파싱에 실패하면:
         allow_degraded_results가 꺼져 있으면 SearchDependencyError를 던져 검색을
         중단시키고(신뢰할 수 없는 결과를 조용히 대체하지 않기 위함), 켜져 있으면
-        Kiwi 형태소 분석(_extract_noun_phrases) 또는 정규식 최후 폴백
-        (_fallback_keywords)으로 대체한다 — 이 둘은 더 이상 "빠른 경로 선택지"가
-        아니라 LLM 장애 시에만 쓰는 내부 안전망이다.
+        정규식 최후 폴백(_fallback_keywords)으로 대체한다 — 이는 "빠른 경로
+        선택지"가 아니라 LLM 장애 시에만 쓰는 내부 안전망이다.
         """
         prompt = QUERY_KEYWORDS_PROMPT.format(query=query)
         try:
@@ -252,8 +251,7 @@ class SearchService:
                 ) from exc
             keywords = []
         if not keywords:
-            fast_keywords = _normalize_unique(_extract_noun_phrases(query))
-            keywords = fast_keywords or _fallback_keywords(query)
+            keywords = _fallback_keywords(query)
         return _normalize_unique(keywords)
 
     def search(
@@ -943,44 +941,6 @@ def _clean_keywords(value: object) -> list[str]:
     return cleaned
 
 
-def _extract_noun_phrases(query: str) -> list[str]:
-    """Kiwi 형태소 분석으로 질의에서 명사(구)만 뽑는 LLM 미사용 빠른 키워드 추출 경로.
-
-    ingest.keywords와 같은 캐시된 Kiwi 인스턴스(_kiwi)를 재사용한다. 조사·어미가
-    붙은 한국어 질의("스마트팩토리에서")에서도 형태소 태그(NN*: 일반/고유/의존명사,
-    SL/SH/SN: 외국어·한자·숫자)를 보고 명사류 토큰만 골라 붙여 하나의 명사구로
-    합친다(연속된 명사 태그를 이어 붙임). kiwipiepy가 설치되어 있지 않거나 분석에
-    실패하면 빈 목록을 반환하며, 이 경우 호출자(extract_keywords)가 정규식 기반
-    _fallback_keywords로 넘어간다.
-    """
-    kiwi = _kiwi()
-    if kiwi is None:
-        return []
-    try:
-        analyses = kiwi.analyze(query)
-    except Exception:
-        return []
-    if not analyses:
-        return []
-
-    phrases: list[str] = []
-    current = ""
-    for token in analyses[0][0]:
-        tag = str(getattr(token, "tag", ""))
-        form = str(getattr(token, "form", "")).strip()
-        if not form:
-            continue
-        if tag.startswith("NN") or tag in {"SL", "SH", "SN"}:
-            current += form
-            continue
-        if current:
-            phrases.append(current)
-            current = ""
-    if current:
-        phrases.append(current)
-    return [phrase for phrase in phrases if len(phrase) >= 2]
-
-
 def _fallback_keywords(query: str) -> list[str]:
     """형태소 분석 경로도 아무것도 못 찾았을 때 쓰는 최후의 정규식 기반 폴백: 영문 토큰과 2글자 이상 한글 토큰을 추출한다."""
     tokens = re.findall(r"[A-Za-z][A-Za-z0-9_-]+|[가-힣]{2,}", query)
@@ -988,7 +948,7 @@ def _fallback_keywords(query: str) -> list[str]:
 
 
 def _normalize_unique(keywords: list[str]) -> list[str]:
-    """키워드 목록을 Kiwi 정규화(normalize)한 뒤 중복을 제거한다(표기 변형 흡수, 등장 순서는 유지)."""
+    """키워드 목록을 정규화(normalize)한 뒤 중복을 제거한다(표기 변형 흡수, 등장 순서는 유지)."""
     normalized: list[str] = []
     seen: set[str] = set()
     for keyword in keywords:

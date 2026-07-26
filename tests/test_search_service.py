@@ -390,20 +390,6 @@ def test_precompute_keyword_cache_ignores_unknown_keyword(tmp_path: Path) -> Non
     assert repo.get_cached_keyword_result(999999) is None
 
 
-def test_extract_noun_phrases_strips_korean_particles_with_kiwi() -> None:
-    """Kiwi가 설치된 환경에서는 조사가 붙은 질의에서도 명사(구)만 뽑혀야 한다.
-
-    kiwipiepy가 없는 개발 환경(이 저장소의 기본 .venv 등)에서는 스킵된다 —
-    ingest-full/ocr extra를 설치한 환경에서만 실제로 검증된다.
-    """
-    pytest.importorskip("kiwipiepy")
-    from paperrag.search.service import _extract_noun_phrases
-
-    phrases = _extract_noun_phrases("스마트팩토리에서 이상탐지 연구")
-
-    assert "스마트팩토리" in phrases
-
-
 def _service(tmp_path: Path, llm_responses: list[dict[str, Any]] | None = None) -> SearchService:
     settings = Settings(
         _env_file=None,

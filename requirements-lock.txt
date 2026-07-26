@@ -4,7 +4,7 @@
 # 제약하고, 이 파일에 있다고 없는 패키지를 새로 설치하지는 않는다).
 #
 # 의도적으로 뺀 것: ocr/ingest-full extra의 paddlepaddle==3.3.0, paddleocr[doc-parser]==3.7.0,
-# docling, kiwipiepy. 이 두 핵심 패키지는 pyproject.toml에 이미 정확한 버전(==)으로
+# docling. 이 두 핵심 패키지는 pyproject.toml에 이미 정확한 버전(==)으로
 # 고정돼 있어 락파일의 1차 목적(버전 미고정 해소)에서는 우선순위가 낮았고, 이 macOS
 # 개발 머신에서 pip-compile을 돌리면 paddlepaddle==3.3.0의 macOS용 배포판을 PyPI에서
 # 찾지 못해(Linux 컨테이너 전용 배포판) 해석 자체가 실패한다(실제 운영 배포 대상인 Linux

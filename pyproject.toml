@@ -39,7 +39,6 @@ ocr = [
     "pillow",
     "paddlepaddle==3.3.0",
     "paddleocr[doc-parser]==3.7.0",
-    "kiwipiepy",
 ]
 ingest-full = [
     "pypdfium2",
@@ -49,7 +48,6 @@ ingest-full = [
     "docling",
     "paddlepaddle==3.3.0",
     "paddleocr[doc-parser]==3.7.0",
-    "kiwipiepy",
 ]
 embed = [
     "sentence-transformers",

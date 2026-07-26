@@ -60,7 +60,7 @@ flowchart LR
     Q[자연어 질의] --> K[LLM 키워드 추출]
     K --> M{정확 매칭?}
     M -- 성공 --> R[대표·연관 논문 선정]
-    M -- 실패 --> S[유사 키워드 Top-N 제안<br/>Kiwi 정규화 + 임베딩]
+    M -- 실패 --> S[유사 키워드 Top-N 제안<br/>임베딩 유사도]
     S --> R
     R --> G[관련도 설명 생성<br/>근거 단락 제한 RAG]
     G --> X[엑셀 다운로드<br/>최대 9시트]
@@ -90,11 +90,13 @@ flowchart LR
 | 레이아웃·OCR·표 | PaddleOCR PP-StructureV3 (PP-DocLayout · PP-OCRv5 · SLANeXt) | Apache 2.0 |
 | LLM | Qwen2.5-7B-Instruct (Ollama, Q4_K_M) | Apache 2.0 |
 | 임베딩 | BGE-M3 (1024차원, 한·영 교차) | MIT / Apache |
-| 정규화 | Kiwi 형태소 분석 (표기 변형 흡수) | LGPL |
 | 저장소 | PostgreSQL + pgvector | PostgreSQL License |
-| 서비스 | FastAPI · Celery · Redis · Streamlit | MIT / BSD |
+| 서비스 | FastAPI · Celery · Streamlit | MIT / BSD / Apache |
+| 큐·캐시 | Redis 7 | RSALv2 / SSPL ¹ |
 
-> 상용 이용이 가능한 Apache·MIT·BSD 계열만 채택했다.
+> 애플리케이션·모델 계층은 상용 이용이 가능한 Apache·MIT·BSD·PostgreSQL 계열이다.
+> ¹ Redis 7.4+는 source-available(RSALv2/SSPL) 라이선스다 — 내부 브로커·캐시 용도로만
+> 쓰며, 완전 permissive가 필요하면 Valkey(BSD-3, drop-in)로 교체할 수 있다.
 
 ---
 
