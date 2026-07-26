@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.vendor/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# 환경/비밀값
+.env
+*.pem
+
+# 데이터/모델/산출물 (git에 올리지 않음)
+data/
+models/
+outputs/
+*.xlsx
+*.gguf
+*.onnx
+
+# 배포 상태(서버 로컬 전용 — 현재 배포된 이미지 태그 기록)
+.deploy/
+
+# 편집기/OS
+.vscode/
+.idea/
+.DS_Store
+
